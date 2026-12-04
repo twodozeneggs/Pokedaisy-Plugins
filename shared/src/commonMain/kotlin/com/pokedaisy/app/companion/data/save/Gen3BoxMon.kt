@@ -296,6 +296,15 @@ class Gen3BoxMon private constructor(
             return out
         }
 
+        /**
+         * PokeDaisy Plugins: a new record from its decrypted [header] (0x20 bytes) and logical-order [data] (48 bytes),
+         * checksummed and encrypted the way [encode] does for a record that was read.
+         */
+        fun fromParts(header: ByteArray, data: ByteArray, rules: Gen3Rules): ByteArray {
+            require(header.size == 0x20 && data.size == 48)
+            return Gen3BoxMon(header.copyOf(), data.copyOf(), true, ByteArray(SIZE), rules).encode()
+        }
+
         fun levelFor(species: Int, exp: Long): Int {
             val rate = gen3GrowthRates.getOrNull(species)?.toInt() ?: return 0
             val table = gen3ExperienceTables.getOrNull(rate) ?: return 0
