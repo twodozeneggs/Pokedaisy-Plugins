@@ -270,6 +270,24 @@ private fun MoreEditOverlays(state: PcBoxesState, e: PcBoxesState.Editing, m: Gb
                 onConfirm = { state.edit(done = tr("Bye-bye, {0}!", monLabel(mon))) { release(e.at) }; state.selected = null },
             )
         }
+        is PcBoxesState.Editing.AddMon -> {
+            val creator = com.pokedaisy.app.plugins.SaveEditorPlugins.creatorFor(state.editor) ?: return
+            val options = remember(state.revision) { creator.species(state.editor) }
+            OptionSelector(
+                tk("ADD POKéMON"), options, -1, { creator.speciesLabel(state.editor, it) }, m,
+                onPick = { state.editing = PcBoxesState.Editing.AddMonLevel(e.at, it) }, onDismiss = close,
+            )
+        }
+        is PcBoxesState.Editing.AddMonLevel -> {
+            val creator = com.pokedaisy.app.plugins.SaveEditorPlugins.creatorFor(state.editor) ?: return
+            AmountPicker(tk("LEVEL"), 5, 1, 100, m, close) { v ->
+                val before = state.revision
+                state.edit(done = tr("{0} is in the box. Tap it to change it.", creator.speciesLabel(state.editor, e.species))) {
+                    creator.create(this, e.at, e.species, v.toInt())
+                }
+                if (state.revision != before) { state.emptySlot = null; state.selected = MonRef.Pc(e.at) }
+            }
+        }
         PcBoxesState.Editing.Search -> SearchOverlay(state, m, close)
         is PcBoxesState.Editing.Dex -> {
             val (title, message) = when (e.kind) {

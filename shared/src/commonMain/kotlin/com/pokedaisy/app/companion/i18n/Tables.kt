@@ -28,4 +28,5 @@ internal fun allTranslationTables(): List<Map<String, Tr>> = listOf(
     trWii,
     trGameKits,
     trCustomize,
+    trPlugins,
 )

@@ -61,6 +61,7 @@ import com.pokedaisy.app.companion.data.save.SaveMon
 import com.pokedaisy.app.companion.data.save.SaveEditRefused
 import com.pokedaisy.app.companion.data.speciesNames
 import com.pokedaisy.app.companion.i18n.tk
+import com.pokedaisy.app.plugins.SaveEditorPlugins
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.coroutines.IO
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -86,6 +87,8 @@ class PcBoxesState(editor: MonSaveEditor) {
         private set
     var box by mutableIntStateOf(editor.data.currentBox.coerceIn(0, editor.data.boxCount - 1))
     var selected by mutableStateOf<MonRef?>(null)
+    /** Plugins: the empty box slot tapped last (ADD POKéMON puts a new one there), or null. */
+    var emptySlot by mutableStateOf<BoxSlot?>(null)
     /** MOVE was pressed on this Pokémon: the next slot tapped (a box slot, or a party slot) is where it goes. */
     var moving by mutableStateOf<MonRef?>(null)
     /** The Pokémon whose page is open. */
@@ -141,6 +144,9 @@ class PcBoxesState(editor: MonSaveEditor) {
         /** IV ([ev] false) or EV of stat [stat] (0-5, the game's order). */
         data class Stat(val at: MonRef, val stat: Int, val ev: Boolean) : Editing()
         data class Release(val at: BoxSlot) : Editing()
+        /** Plugins: ADD POKéMON's species pick, then its level. */
+        data class AddMon(val at: BoxSlot) : Editing()
+        data class AddMonLevel(val at: BoxSlot, val species: Int) : Editing()
         data class RenameBox(val box: Int) : Editing()
         data class SortBox(val box: Int) : Editing()
         object Search : Editing()
@@ -198,6 +204,7 @@ class PcBoxesState(editor: MonSaveEditor) {
             return
         }
         selected = if (editor.monAt(at) == null) null else at
+        emptySlot = if (selected == null && at is MonRef.Pc) at.at else null
     }
 
     /** Back to the save as read: a fresh editor over the same file. */
@@ -416,6 +423,21 @@ private fun PreviewCard(state: PcBoxesState, data: MonSave, m: GbaTextMetrics, i
     val sel = state.selected
     val found = sel?.let { data.mon(it) }
     OptionListWindow(m, modifier) {
+        val slot = state.emptySlot
+        val creator = SaveEditorPlugins.creatorFor(state.editor)
+        if (sel == null && slot != null && creator != null && state.moving == null) {
+            Column(Modifier.fillMaxSize().padding(m.u * 4)) {
+                GbaText(
+                    tr("This box slot is empty."), OptionColors.muted, OptionColors.mutedShadow, m,
+                    maxLines = Int.MAX_VALUE, modifier = Modifier.weight(1f),
+                )
+                OptionButton(
+                    tk("ADD POKéMON"), m, onClick = { state.editing = PcBoxesState.Editing.AddMon(slot) },
+                    emphasis = true, modifier = Modifier.fillMaxWidth(), sidePadding = 2,
+                )
+            }
+            return@OptionListWindow
+        }
         if (sel == null || found == null) {
             GbaText(
                 tr("Pick a Pokémon from your party or a box."), OptionColors.muted, OptionColors.mutedShadow, m,
